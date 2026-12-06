@@ -1,0 +1,500 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ThermoGuard AI (UshnaRakshak) | Hyperlocal Heat-Stress Early Warning Platform</title>
+  
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  
+  <!-- Leaflet CSS & JS -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+  <!-- Font Awesome -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+  <!-- KaTeX for Math Equations -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/katex.min.css">
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/katex.min.js"></script>
+
+  <!-- Custom Styles -->
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body class="min-h-screen flex flex-col bg-[#0a0f1d] text-gray-100">
+
+  <!-- TOP NAVIGATION / TELEMETRY HEADER -->
+  <header class="sticky top-0 z-40 bg-[#0d1322]/90 backdrop-blur-md border-b border-gray-800 px-6 py-3.5 flex flex-wrap justify-between items-center gap-4">
+    <div class="flex items-center gap-3">
+      <div class="w-10 h-10 rounded-lg bg-gradient-to-tr from-orange-600 to-red-600 flex items-center justify-center shadow-lg shadow-orange-500/20 text-white text-xl font-bold">
+        <i class="fa-solid fa-temperature-arrow-up animate-pulse"></i>
+      </div>
+      <div>
+        <div class="flex items-center gap-2">
+          <h1 class="font-bold text-lg tracking-tight bg-gradient-to-r from-orange-400 via-red-400 to-amber-200 bg-clip-text text-transparent">
+            ThermoGuard AI <span class="text-xs text-gray-400 font-normal">| UshnaRakshak</span>
+          </h1>
+          <span class="px-2 py-0.5 rounded text-[10px] font-mono uppercase font-bold bg-red-950/80 text-red-400 border border-red-800">
+            SIH 2026 : SW-PS-51
+          </span>
+        </div>
+        <p class="text-xs text-gray-400">AI-Powered Hyperlocal Heat-Stress & Vulnerability Early Warning Platform</p>
+      </div>
+    </div>
+
+    <!-- Live Telemetry Status & City Selector -->
+    <div class="flex items-center flex-wrap gap-4">
+      <div class="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-gray-900/80 border border-gray-800 text-xs">
+        <span class="w-2 h-2 rounded-full bg-emerald-500 live-dot"></span>
+        <span class="text-gray-300">Satellite Feeds (Sentinel/Landsat):</span>
+        <span class="font-mono font-semibold text-emerald-400">ONLINE</span>
+      </div>
+
+      <div class="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-gray-900/80 border border-gray-800 text-xs">
+        <span class="text-gray-400">Target Region:</span>
+        <select id="city-select" class="bg-gray-800 text-white font-medium rounded px-2 py-0.5 border border-gray-700 outline-none focus:border-orange-500 cursor-pointer">
+          <option value="delhi">Delhi-NCR (Capital Region)</option>
+          <option value="ahmedabad">Ahmedabad (Gujarat)</option>
+        </select>
+      </div>
+
+      <div class="text-xs text-gray-400 font-mono hidden md:block" id="live-timestamp">
+        Loading...
+      </div>
+
+      <button id="btn-open-doc" class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-gradient-to-r from-orange-600 to-red-600 hover:from-orange-500 hover:to-red-500 text-white text-xs font-semibold shadow-md transition-all">
+        <i class="fa-solid fa-code"></i> Model & System Architecture
+      </button>
+    </div>
+  </header>
+
+  <!-- AMBIENT METEOROLOGICAL TELEMETRY BAR -->
+  <div class="bg-[#111827]/70 border-b border-gray-800/80 px-6 py-2.5 flex flex-wrap justify-between items-center text-xs gap-4">
+    <div class="flex items-center gap-6 flex-wrap">
+      <div>
+        <span class="text-gray-400">City / District:</span>
+        <span class="font-bold text-white ml-1" id="city-name-display">Delhi-NCR</span>
+      </div>
+      <div class="flex items-center gap-1.5">
+        <i class="fa-solid fa-temperature-high text-orange-400"></i>
+        <span class="text-gray-400">Ambient Dry-Bulb:</span>
+        <span class="font-mono font-bold text-orange-400 ml-1 text-sm" id="ambient-temp-display">41.8°C</span>
+      </div>
+      <div class="flex items-center gap-1.5">
+        <i class="fa-solid fa-droplet text-cyan-400"></i>
+        <span class="text-gray-400">Relative Humidity:</span>
+        <span class="font-mono font-bold text-cyan-400 ml-1" id="ambient-humidity-display">48%</span>
+      </div>
+      <div class="flex items-center gap-1.5">
+        <i class="fa-solid fa-satellite text-purple-400"></i>
+        <span class="text-gray-400">Mean Satellite LST:</span>
+        <span class="font-mono font-bold text-purple-400 ml-1" id="base-lst-display">46.2°C</span>
+      </div>
+    </div>
+
+    <!-- Live Dangerous Time-Window Alert Banner -->
+    <div class="flex items-center gap-2 px-3 py-1 rounded bg-red-950/70 border border-red-600/60 text-red-300 font-semibold animate-heat-pulse">
+      <i class="fa-solid fa-triangle-exclamation text-red-500"></i>
+      <span>CRITICAL HEAT TIME-WINDOW: 11:30 - 16:45 TODAY</span>
+    </div>
+  </div>
+
+  <!-- MAIN DASHBOARD CONTENT -->
+  <main class="flex-1 p-6 grid grid-cols-1 lg:grid-cols-12 gap-6">
+
+    <!-- LEFT COLUMN: WARD RISK LEADERBOARD (Cols: 3) -->
+    <div class="lg:col-span-3 flex flex-col gap-4">
+      <div class="glass-panel p-4 rounded-xl flex-1 flex flex-col">
+        <div class="flex justify-between items-center mb-3">
+          <h2 class="font-bold text-sm text-gray-200 flex items-center gap-2">
+            <i class="fa-solid fa-layer-group text-orange-400"></i>
+            Ward Risk Hotspots
+          </h2>
+          <span class="text-[11px] font-mono text-gray-400">500m Resolution</span>
+        </div>
+        <p class="text-xs text-gray-400 mb-3">
+          Hyperlocal risk ranked by Hyperlocal Heat Risk Index (HHRI) combining thermal hazard, slum density, and outdoor labor.
+        </p>
+
+        <!-- Ward List Container -->
+        <div class="flex-1 overflow-y-auto space-y-2.5 pr-1 max-h-[460px]" id="ward-list-container">
+          <!-- Dynamically Populated -->
+        </div>
+
+        <!-- Risk Legend -->
+        <div class="mt-4 pt-3 border-t border-gray-800 text-[11px] grid grid-cols-2 gap-2 text-gray-300">
+          <div class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span> 0-40: Low</div>
+          <div class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-yellow-500"></span> 41-60: Moderate</div>
+          <div class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-orange-500"></span> 61-75: High</div>
+          <div class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-red-500"></span> 76-100: Critical</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- CENTER COLUMN: INTERACTIVE GIS MAP & WARD INSPECTOR (Cols: 6) -->
+    <div class="lg:col-span-6 flex flex-col gap-4">
+      <!-- MAP PANEL -->
+      <div class="glass-panel p-4 rounded-xl flex flex-col relative">
+        <div class="flex flex-wrap justify-between items-center mb-3 gap-2">
+          <div class="flex items-center gap-2">
+            <h2 class="font-bold text-sm text-gray-200 flex items-center gap-2">
+              <i class="fa-solid fa-map-location-dot text-cyan-400"></i>
+              Hyperlocal Spatial Heat & Vulnerability Map
+            </h2>
+          </div>
+
+          <!-- GIS Layer Selector -->
+          <div class="flex items-center gap-1 bg-gray-900/90 p-1 rounded-lg border border-gray-800 text-xs">
+            <button data-mode="hhri" class="map-layer-btn px-2.5 py-1 rounded bg-orange-600 text-white font-medium transition-all">
+              HHRI Risk
+            </button>
+            <button data-mode="lst" class="map-layer-btn px-2.5 py-1 rounded text-gray-400 hover:text-white transition-all">
+              LST (Satellite)
+            </button>
+            <button data-mode="wbgt" class="map-layer-btn px-2.5 py-1 rounded text-gray-400 hover:text-white transition-all">
+              WBGT Stress
+            </button>
+            <button data-mode="ndvi" class="map-layer-btn px-2.5 py-1 rounded text-gray-400 hover:text-white transition-all">
+              Tree Canopy (NDVI)
+            </button>
+            <button data-mode="sovi" class="map-layer-btn px-2.5 py-1 rounded text-gray-400 hover:text-white transition-all">
+              Social Vulnerability
+            </button>
+          </div>
+        </div>
+
+        <!-- Leaflet Map Container -->
+        <div id="map"></div>
+      </div>
+
+      <!-- SELECTED WARD TELEMETRY INSPECTOR -->
+      <div class="glass-panel p-4 rounded-xl border border-gray-800/90" id="ward-inspector">
+        <div class="flex justify-between items-start mb-3">
+          <div>
+            <h3 class="font-bold text-base text-white" id="inspect-ward-name">Ward 12: Anand Parbat & Naraina</h3>
+            <div class="text-xs text-gray-400 mt-0.5" id="inspect-ward-type">Dense Industrial & Informal Settlement</div>
+          </div>
+          <span class="px-3 py-1 rounded-lg text-xs font-mono font-bold border" id="inspect-hhri-badge">
+            HHRI: 92.4 (CRITICAL)
+          </span>
+        </div>
+
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+          <div class="p-2.5 rounded-lg bg-gray-900/80 border border-gray-800">
+            <div class="text-gray-400">Micro Temp</div>
+            <div class="text-lg font-mono font-bold text-orange-400 mt-0.5" id="inspect-temp">45.6°C</div>
+            <div class="text-[10px] text-gray-400">Satellite LST: <span id="inspect-lst" class="text-red-400">48.9°C</span></div>
+          </div>
+          <div class="p-2.5 rounded-lg bg-gray-900/80 border border-gray-800">
+            <div class="text-gray-400">Wet Bulb (WBGT)</div>
+            <div class="text-lg font-mono font-bold text-red-500 mt-0.5" id="inspect-wbgt">33.4°C</div>
+            <div class="text-[10px] text-gray-400">UTCI Comfort: <span id="inspect-utci" class="text-red-400">46.8°C</span></div>
+          </div>
+          <div class="p-2.5 rounded-lg bg-gray-900/80 border border-gray-800">
+            <div class="text-gray-400">UHI Anomaly</div>
+            <div class="text-lg font-mono font-bold text-red-400 mt-0.5" id="inspect-uhi">+4.2°C</div>
+            <div class="text-[10px] text-gray-400">Heat Index: <span id="inspect-heatindex" class="text-orange-400">51.2°C</span></div>
+          </div>
+          <div class="p-2.5 rounded-lg bg-gray-900/80 border border-gray-800">
+            <div class="text-gray-400">Canopy (NDVI)</div>
+            <div class="text-lg font-mono font-bold text-emerald-400 mt-0.5" id="inspect-ndvi">0.08</div>
+            <div class="text-[10px] text-gray-400">Albedo: <span id="inspect-albedo" class="text-gray-300">0.12</span></div>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 sm:grid-cols-3 gap-3 mt-3 pt-3 border-t border-gray-800 text-xs">
+          <div><span class="text-gray-400">Ward Population:</span> <span class="font-mono text-white font-semibold" id="inspect-population">142,000</span></div>
+          <div><span class="text-gray-400">Outdoor Laborers:</span> <span class="font-mono text-orange-400 font-semibold" id="inspect-workers">38,500</span></div>
+          <div><span class="text-gray-400">Slum Density:</span> <span class="font-mono text-red-400 font-semibold" id="inspect-slum">82%</span></div>
+          <div><span class="text-gray-400">Peak Hazard Window:</span> <span class="font-mono text-red-400 font-semibold" id="inspect-window">11:30 - 16:45</span></div>
+          <div><span class="text-gray-400">Ward Status:</span> <span class="font-mono text-emerald-400 font-semibold" id="inspect-status">Red Alert Active</span></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- RIGHT COLUMN: 72H BIOMETEOROLOGICAL FORECASTER (Cols: 3) -->
+    <div class="lg:col-span-3 flex flex-col gap-4">
+      <div class="glass-panel p-4 rounded-xl flex-1 flex flex-col">
+        <div class="flex justify-between items-center mb-2">
+          <h2 class="font-bold text-sm text-gray-200 flex items-center gap-2">
+            <i class="fa-solid fa-chart-line text-orange-400"></i>
+            72h Biometeorological Curve
+          </h2>
+          <span class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-orange-950 text-orange-300 border border-orange-800">Hourly AI</span>
+        </div>
+        <p class="text-xs text-gray-400 mb-3">
+          Dry-Bulb Ambient Temp vs. Physiological Wet-Bulb Globe Temp (WBGT). Red dashed line marks the 32°C extreme danger threshold.
+        </p>
+
+        <!-- Chart Container -->
+        <div class="h-48 w-full">
+          <canvas id="forecastChart"></canvas>
+        </div>
+
+        <!-- Interactive Forecast Time Scrub Slider -->
+        <div class="mt-4 pt-3 border-t border-gray-800">
+          <div class="flex justify-between items-center text-xs mb-1.5">
+            <span class="text-gray-400 font-medium">Scrub Time-Window:</span>
+            <span class="font-mono font-bold text-orange-400" id="slider-hour-display">14:00 (Peak Heat)</span>
+          </div>
+          <input type="range" min="0" max="8" value="4" class="w-full h-1.5 bg-gray-700 rounded-lg cursor-pointer" id="forecast-hour-slider">
+          <div class="flex justify-between text-[10px] font-mono text-gray-400 mt-1">
+            <span>06:00</span>
+            <span>10:00</span>
+            <span class="text-red-400 font-bold">14:00</span>
+            <span>18:00</span>
+            <span>22:00</span>
+          </div>
+        </div>
+
+        <!-- Municipal Advisory Alert Box -->
+        <div class="mt-4 p-3 rounded-lg bg-orange-950/30 border border-orange-700/50 text-xs text-orange-200">
+          <div class="font-bold flex items-center gap-1.5 text-orange-400">
+            <i class="fa-solid fa-bell"></i> Municipal Action Required
+          </div>
+          <p class="mt-1 leading-relaxed text-gray-300">
+            Mandate mandatory rest pauses for construction/delivery workers. Dispatch 2 supplementary water tankers to Ward 12 & Ward 19.
+          </p>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <!-- DECISION-SUPPORT & RESILIENCE OPERATIONS SECTION -->
+  <section class="p-6 pt-0 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+
+    <!-- 1. MULTI-CHANNEL EARLY WARNING DISPATCHER -->
+    <div class="glass-panel p-4 rounded-xl flex flex-col justify-between">
+      <div>
+        <div class="flex justify-between items-center mb-2">
+          <h3 class="font-bold text-sm text-gray-100 flex items-center gap-2">
+            <i class="fa-solid fa-tower-broadcast text-red-400"></i>
+            Automated Alert Dispatcher
+          </h3>
+          <span class="text-[10px] font-mono text-emerald-400">Twilio / Gupshup API</span>
+        </div>
+        <p class="text-xs text-gray-400 mb-3">Broadcast early warnings across multilingual citizen channels.</p>
+
+        <div class="space-y-2.5 text-xs">
+          <div>
+            <label class="text-gray-400 block mb-1">Target Ward:</label>
+            <input type="text" id="alert-target-ward" readonly class="w-full bg-gray-900 border border-gray-800 rounded px-2.5 py-1.5 text-white font-mono" value="Ward 12: Anand Parbat">
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="text-gray-400 block mb-1">Channel:</label>
+              <select id="alert-channel-select" class="w-full bg-gray-900 border border-gray-800 rounded px-2 py-1.5 text-white">
+                <option value="whatsapp">WhatsApp Business</option>
+                <option value="sms">Regional SMS</option>
+                <option value="ivr">Voice IVR Call (Hindi)</option>
+                <option value="loudspeaker">Ward Loudspeaker</option>
+              </select>
+            </div>
+            <div>
+              <label class="text-gray-400 block mb-1">Severity:</label>
+              <select id="alert-severity-select" class="w-full bg-gray-900 border border-gray-800 rounded px-2 py-1.5 text-white">
+                <option value="Red Extreme Alert">Red Extreme (Lethal)</option>
+                <option value="Orange Severe Warning">Orange Severe</option>
+                <option value="Yellow Caution">Yellow Caution</option>
+              </select>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="mt-4 pt-3 border-t border-gray-800">
+        <button id="btn-dispatch-alert" class="w-full py-2 px-3 rounded-lg bg-red-600 hover:bg-red-500 text-white font-bold text-xs flex items-center justify-center gap-2 shadow-lg shadow-red-950 transition-all">
+          <i class="fa-solid fa-paper-plane"></i> Dispatch Multi-Channel Alert
+        </button>
+      </div>
+    </div>
+
+    <!-- 2. MUNICIPAL SMART RESOURCE OPTIMIZER -->
+    <div class="glass-panel p-4 rounded-xl flex flex-col justify-between">
+      <div>
+        <div class="flex justify-between items-center mb-2">
+          <h3 class="font-bold text-sm text-gray-100 flex items-center gap-2">
+            <i class="fa-solid fa-truck-droplet text-cyan-400"></i>
+            Municipal Cooling Resources
+          </h3>
+          <span class="text-[10px] font-mono text-cyan-400">Fleet Telemetry</span>
+        </div>
+        <p class="text-xs text-gray-400 mb-2">Cool water tankers, misting vans & air-cooled shelters.</p>
+
+        <div class="space-y-2 text-xs overflow-y-auto max-h-40 pr-1" id="resources-container">
+          <!-- Populated from data.js -->
+        </div>
+      </div>
+
+      <div class="mt-4 pt-3 border-t border-gray-800">
+        <button id="btn-auto-dispatch" class="w-full py-2 px-3 rounded-lg bg-cyan-600 hover:bg-cyan-500 text-white font-bold text-xs flex items-center justify-center gap-2 shadow-lg shadow-cyan-950 transition-all">
+          <i class="fa-solid fa-robot"></i> AI Auto-Reroute to Top Hotspots
+        </button>
+      </div>
+    </div>
+
+    <!-- 3. HOSPITAL HEATSTROKE SURGE READINESS -->
+    <div class="glass-panel p-4 rounded-xl flex flex-col justify-between">
+      <div>
+        <div class="flex justify-between items-center mb-2">
+          <h3 class="font-bold text-sm text-gray-100 flex items-center gap-2">
+            <i class="fa-solid fa-hospital text-emerald-400"></i>
+            Hospital Surge Readiness
+          </h3>
+          <span class="text-[10px] font-mono text-emerald-400">Bed & ORS Live</span>
+        </div>
+        <p class="text-xs text-gray-400 mb-2">Heat emergency wards and hydration reserves.</p>
+
+        <div class="space-y-2 text-xs overflow-y-auto max-h-44 pr-1" id="hospitals-container">
+          <!-- Populated from data.js -->
+        </div>
+      </div>
+
+      <div class="mt-4 pt-3 border-t border-gray-800 text-center">
+        <span class="text-[11px] text-gray-400">Hospitals automatically receive 48h surge pre-alerts</span>
+      </div>
+    </div>
+
+    <!-- 4. CITIZEN VULNERABILITY CHECKER -->
+    <div class="glass-panel p-4 rounded-xl flex flex-col justify-between">
+      <div>
+        <div class="flex justify-between items-center mb-2">
+          <h3 class="font-bold text-sm text-gray-100 flex items-center gap-2">
+            <i class="fa-solid fa-user-shield text-purple-400"></i>
+            Citizen Vulnerability Check
+          </h3>
+          <span class="text-[10px] font-mono text-purple-400">Personal AI</span>
+        </div>
+        <p class="text-xs text-gray-400 mb-2">Calculate personal heatstroke vulnerability score.</p>
+
+        <div class="space-y-2 text-xs">
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="text-gray-400 block mb-0.5">Age:</label>
+              <input type="number" id="calc-age" class="w-full bg-gray-900 border border-gray-800 rounded px-2 py-1 text-white" value="48">
+            </div>
+            <div>
+              <label class="text-gray-400 block mb-0.5">Outdoor Hrs/Day:</label>
+              <input type="number" id="calc-hours" class="w-full bg-gray-900 border border-gray-800 rounded px-2 py-1 text-white" value="7">
+            </div>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="text-gray-400 block mb-0.5">Hypertension / Diab.:</label>
+              <select id="calc-condition" class="w-full bg-gray-900 border border-gray-800 rounded px-2 py-1 text-white">
+                <option value="yes">Yes</option>
+                <option value="no">No</option>
+              </select>
+            </div>
+            <div>
+              <label class="text-gray-400 block mb-0.5">AC / Cooler at Home:</label>
+              <select id="calc-ac" class="w-full bg-gray-900 border border-gray-800 rounded px-2 py-1 text-white">
+                <option value="no">No (Fan/Tin Roof)</option>
+                <option value="yes">Yes (AC/Cooler)</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <div id="calc-result" class="hidden mt-3 p-2.5 rounded bg-gray-900 border text-xs"></div>
+      </div>
+
+      <div class="mt-4 pt-3 border-t border-gray-800">
+        <button id="btn-calculate-risk" class="w-full py-2 px-3 rounded-lg bg-purple-600 hover:bg-purple-500 text-white font-bold text-xs flex items-center justify-center gap-2 shadow-lg shadow-purple-950 transition-all">
+          <i class="fa-solid fa-calculator"></i> Calculate Personal Heat Risk
+        </button>
+      </div>
+    </div>
+
+  </section>
+
+  <!-- LIVE SYSTEM LOGS / EVENT AUDIT TRAIL -->
+  <footer class="p-6 pt-0">
+    <div class="glass-panel p-4 rounded-xl">
+      <div class="flex justify-between items-center mb-2">
+        <h3 class="font-bold text-xs text-gray-300 font-mono flex items-center gap-2">
+          <i class="fa-solid fa-terminal text-orange-400"></i>
+          LIVE EVENT DISPATCH & ALERT LOGS
+        </h3>
+        <span class="text-[10px] font-mono text-gray-400">Automated Webhook Sync Active</span>
+      </div>
+      <div class="space-y-2 max-h-32 overflow-y-auto" id="alert-dispatch-logs">
+        <div class="p-2 rounded bg-gray-900 border-l-4 border-emerald-500 text-xs font-mono text-gray-300">
+          <span class="text-gray-400">[SYSTEM START]</span> Ingested Landsat 8 LST raster (30m) & IMD AWS gridded forecast. Spatial downscaling initialized.
+        </div>
+      </div>
+    </div>
+  </footer>
+
+  <!-- DOCUMENTATION & ARCHITECTURE MODAL -->
+  <div id="doc-modal" class="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden">
+    <div class="glass-panel bg-[#0d1322] border border-gray-700 max-w-4xl w-full max-h-[90vh] overflow-y-auto rounded-2xl p-6 shadow-2xl">
+      <div class="flex justify-between items-center pb-4 border-b border-gray-800">
+        <div>
+          <h2 class="text-xl font-bold text-orange-400">ThermoGuard AI System Architecture & Model</h2>
+          <p class="text-xs text-gray-400 mt-0.5">Smart India Hackathon 2026 - Problem Statement SW-PS-51 Technical Blueprint</p>
+        </div>
+        <button id="btn-close-doc" class="w-8 h-8 rounded-lg bg-gray-800 hover:bg-gray-700 text-gray-300 flex items-center justify-center text-lg">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+
+      <div class="mt-6 space-y-6 text-sm text-gray-200 leading-relaxed">
+        <div>
+          <h3 class="font-bold text-base text-white mb-2 flex items-center gap-2">
+            <span class="w-6 h-6 rounded bg-orange-600 text-white flex items-center justify-center text-xs">1</span>
+            Hyperlocal Heat Risk Index (HHRI) Mathematical Formulation
+          </h3>
+          <div class="p-4 rounded-xl bg-gray-900/90 border border-gray-800 font-mono text-xs text-orange-300 overflow-x-auto">
+            $$\text{HHRI}_{(\text{ward}, t)} = \frac{\left( w_1 \cdot \text{Hazard}_{\text{WBGT}}(t) + w_2 \cdot \Delta T_{\text{UHI}} \right) \times \left( w_3 \cdot \text{Exp}_{\text{OutdoorLabor}} + w_4 \cdot \text{PopDensity} \right) \times \text{SoVI}_{\text{Slum}}}{\text{Cap}_{\text{Cooling}}(\text{Canopy} + \text{Shelters})}$$
+          </div>
+          <ul class="list-disc list-inside mt-3 text-xs text-gray-300 space-y-1">
+            <li><strong class="text-white">$\text{Hazard}_{\text{WBGT}}$:</strong> Wet Bulb Globe Temperature based on ambient temperature, humidity, solar radiation, and wind speed ($0.7 T_w + 0.2 T_g + 0.1 T_d$).</li>
+            <li><strong class="text-white">$\Delta T_{\text{UHI}}$:</strong> Urban Heat Island anomaly extracted by comparing Land Surface Temperature (Landsat 8/9 TIRS) with rural reference stations.</li>
+            <li><strong class="text-white">$\text{SoVI}$:</strong> Social Vulnerability Index calculated from census slum density, tin/asbestos roof mapping, and vulnerable age groups.</li>
+          </ul>
+        </div>
+
+        <div>
+          <h3 class="font-bold text-base text-white mb-2 flex items-center gap-2">
+            <span class="w-6 h-6 rounded bg-cyan-600 text-white flex items-center justify-center text-xs">2</span>
+            4-Tier AI/ML & Spatial Architecture
+          </h3>
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+            <div class="p-3 rounded-lg bg-gray-900 border border-gray-800">
+              <div class="font-bold text-cyan-400 mb-1">Tier 1: Multi-Source Data Ingestion</div>
+              <p class="text-gray-400">Copernicus Sentinel-2/3 & Landsat 8 LST, IMD AWS real-time API, Open-Meteo, OpenStreetMap 3D building geometry, and Census data.</p>
+            </div>
+            <div class="p-3 rounded-lg bg-gray-900 border border-gray-800">
+              <div class="font-bold text-orange-400 mb-1">Tier 2: AI Downscaling & Forecasting Engine</div>
+              <p class="text-gray-400">XGBoost & Random Forest downscale 10km grid weather to 500m ward resolution. LSTM models forecast 72h hourly trajectories.</p>
+            </div>
+            <div class="p-3 rounded-lg bg-gray-900 border border-gray-800">
+              <div class="font-bold text-emerald-400 mb-1">Tier 3: Spatial Backend & Uber H3 Hex Engine</div>
+              <p class="text-gray-400">FastAPI microservices connected to PostgreSQL/PostGIS. Celery & Redis manage asynchronous alert triggers.</p>
+            </div>
+            <div class="p-3 rounded-lg bg-gray-900 border border-gray-800">
+              <div class="font-bold text-purple-400 mb-1">Tier 4: Action & Early Warning Dispatch</div>
+              <p class="text-gray-400">Automated WhatsApp chatbot, regional SMS, voice IVR in vernacular languages, and Municipal ICCC Command Center integration.</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="pt-4 border-t border-gray-800 flex justify-end">
+          <button onclick="document.getElementById('doc-modal').classList.add('hidden')" class="px-4 py-2 rounded-lg bg-orange-600 hover:bg-orange-500 text-white font-semibold text-xs transition-all">
+            Close Architecture
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Scripts -->
+  <script src="data.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
